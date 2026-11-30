@@ -3,6 +3,7 @@
 # The bot's image, from Dockerfile, with tools added for its MCP servers:
 # - okf-agent-memory: `okf mcp <bundle>`
 # - webdav-mcp: `webdav-mcp`, configured by WEBDAV_URL, WEBDAV_USER and WEBDAV_PASS
+# - michelin-guide-mcp: `node /opt/michelin-guide-mcp/build/index.js`, with its restaurant database baked in at build time
 ARG BASE=ghcr.io/mmalecki/mattermost-ai-bot:latest
 
 FROM golang:1.26-alpine AS okf
@@ -41,6 +42,25 @@ RUN set -eux; \
     esac; \
     zig build -Dtarget="$triple" -Doptimize=ReleaseSmall
 
+# michelin-guide-mcp: a Node MCP server. It resolves its SQLite database relative to its own build
+# output, so the whole project directory ships, database included. Built on the same node:24-alpine
+# as the bot's image, where better-sqlite3's linuxmusl prebuild covers the native binding.
+FROM node:24-alpine AS michelin-guide-mcp
+# A commit of its `main` branch, pinned like the other sources here.
+ARG MICHELIN_GUIDE_MCP_REF=33186d2f14fafcf79f408e8c48d65d8d2dafe99c
+ADD https://github.com/anhyobin/michelin-guide-mcp.git#${MICHELIN_GUIDE_MCP_REF} /src
+WORKDIR /src
+RUN set -eux; \
+    npm ci; \
+    npm run build; \
+    npm run setup; \
+    npm prune --omit=dev
+# The server opens the database read-only, but a read-only WAL database still needs its -shm file,
+# which only root could create in this root-owned directory. Checkpoint and switch to rollback
+# journal mode, so it opens read-only as the image's own user.
+RUN node -e "const D = require('better-sqlite3'); const db = new D('data/michelin.db'); db.pragma('wal_checkpoint(TRUNCATE)'); db.pragma('journal_mode = DELETE'); db.close()"
+
 FROM ${BASE}
 COPY --from=okf /out/okf /usr/local/bin/okf
 COPY --from=webdav-mcp /src/zig-out/bin/webdav-mcp /usr/local/bin/webdav-mcp
+COPY --from=michelin-guide-mcp /src /opt/michelin-guide-mcp
