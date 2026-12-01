@@ -4,6 +4,7 @@
 # - okf-agent-memory: `okf mcp <bundle>`
 # - webdav-mcp: `webdav-mcp`, configured by WEBDAV_URL, WEBDAV_USER and WEBDAV_PASS
 # - michelin-guide-mcp: `node /opt/michelin-guide-mcp/build/index.js`, with its restaurant database baked in at build time
+# - ics-calendar-mcp: `ics-calendar-mcp`, configured by ICS_CALENDAR_URL and ICS_TIMEZONE
 ARG BASE=ghcr.io/mmalecki/mattermost-ai-bot:latest
 
 FROM golang:1.26-alpine AS okf
@@ -60,7 +61,22 @@ RUN set -eux; \
 # journal mode, so it opens read-only as the image's own user.
 RUN node -e "const D = require('better-sqlite3'); const db = new D('data/michelin.db'); db.pragma('wal_checkpoint(TRUNCATE)'); db.pragma('journal_mode = DELETE'); db.close()"
 
+# ics-calendar-mcp: a Python MCP server, from a fork carrying fixes not yet upstream. Its venv is
+# built on the bot's image, so it runs on the same Python the final image installs from apk.
+FROM ${BASE} AS ics-calendar-mcp
+USER root
+# A commit of the fork's `all-fixes` branch, pinned like the other sources here.
+ARG ICS_CALENDAR_MCP_REF=b0c9a568d04b32ed8df45d389436c28b34134425
+RUN apk add --no-cache python3
+ADD https://github.com/mmalecki/ics-calendar-mcp.git#${ICS_CALENDAR_MCP_REF} /src
+RUN python3 -m venv /opt/ics-calendar-mcp && /opt/ics-calendar-mcp/bin/pip install --no-cache-dir /src
+
 FROM ${BASE}
+USER root
+RUN apk add --no-cache python3
 COPY --from=okf /out/okf /usr/local/bin/okf
 COPY --from=webdav-mcp /src/zig-out/bin/webdav-mcp /usr/local/bin/webdav-mcp
 COPY --from=michelin-guide-mcp /src /opt/michelin-guide-mcp
+COPY --from=ics-calendar-mcp /opt/ics-calendar-mcp /opt/ics-calendar-mcp
+RUN ln -s /opt/ics-calendar-mcp/bin/ics-calendar-mcp /usr/local/bin/ics-calendar-mcp
+USER 1000:1000
