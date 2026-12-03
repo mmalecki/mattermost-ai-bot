@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { loadConfig, loadSchedules, loadTools, parseAllowedUsers, parseImageModel, parseModel } from '../src/config.ts';
+import { loadConfig, loadSchedules, loadTools, parseAllowedUsers, parseImageModel, parseModel, parseReaction } from '../src/config.ts';
 
 const base = { MATTERMOST_URL: 'http://mm.local/', MATTERMOST_TOKEN: 'mm', MODEL: 'mistral/mistral-small-2603' };
 
@@ -56,6 +56,15 @@ for (const [name, key] of [['SCHEDULER', 'scheduler'], ['CODEMODE', 'codemode'],
     assert.throws(() => loadConfig({ ...base, [name]: 'yes' }), new RegExp(`${name} must be true or false`));
   });
 }
+
+test('REACTION is an emoji name, eyes by default, colons or not', () => {
+  assert.equal(loadConfig(base).reaction, 'eyes');
+  assert.equal(loadConfig({ ...base, REACTION: ' ' }).reaction, 'eyes');
+  assert.equal(loadConfig({ ...base, REACTION: 'hourglass_flowing_sand' }).reaction, 'hourglass_flowing_sand');
+  assert.equal(parseReaction(':+1:'), '+1');
+  assert.equal(parseReaction('thumbsup-custom'), 'thumbsup-custom');
+  for (const bad of ['\u{1F440}', ':eyes', 'eyes eyes', '::']) assert.throws(() => parseReaction(bad), /REACTION must be an emoji's name, such as eyes/);
+});
 
 test('VISION_MODEL is a provider/model[:thinking], and unset by default', () => {
   assert.equal(loadConfig(base).visionModel, undefined);

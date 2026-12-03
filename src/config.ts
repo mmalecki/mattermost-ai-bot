@@ -31,6 +31,8 @@ export interface Config {
   codemode: boolean;
   /** Whether a thread's first post may pick the model the thread runs on, instead of `llm`'s. */
   pickModel: boolean;
+  /** The emoji, by name, the bot reacts with to a post that starts a thread, as it starts on it. */
+  reaction: string;
   /** Operator instructions added to the system prompt, used when the file exists. */
   appendSystemPromptPath: string;
   /** Thread sessions and pi's own state live here. */
@@ -133,6 +135,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     schedules: loadSchedules(join(dirname(mcpConfig), 'schedules.json')),
     codemode: flag('CODEMODE'),
     pickModel: flag('ALLOW_PICKING_MODEL'),
+    reaction: parseReaction(optional('REACTION') ?? 'eyes'),
     // pi's name for instructions added to its system prompt, kept next to the tools they're about.
     appendSystemPromptPath: join(dirname(mcpConfig), 'APPEND_SYSTEM.md'),
     dataDir: resolve(env.DATA_DIR || 'data'),
@@ -167,6 +170,13 @@ export function parseImageModel(ref: string): NonNullable<Config['imageModel']> 
   const { provider, model, thinkingLevel } = parseModel(ref, { name: 'IMAGE_MODEL', example: 'openrouter/bytedance-seed/seedream-5-0-pro', thinking: false });
   if (thinkingLevel !== 'off') throw new Error(`IMAGE_MODEL takes no thinking level, as in "${ref}"`);
   return { provider, model };
+}
+
+/** An emoji's name, as Mattermost knows it, such as `eyes`, with or without the colons around it. */
+export function parseReaction(value: string): string {
+  const name = value.replace(/^:(.*):$/, '$1');
+  if (!/^[\w+-]+$/.test(name)) throw new Error(`REACTION must be an emoji's name, such as eyes, not "${value}"`);
+  return name;
 }
 
 /**
