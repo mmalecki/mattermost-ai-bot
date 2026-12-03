@@ -40,6 +40,8 @@ export interface Chat {
    */
   reply(channelId: string, rootId: string, message: string, files?: OutgoingFile[]): Promise<void>;
   typing(channelId: string, rootId: string): void;
+  /** Reacts to the post `postId` with the emoji named `emoji`. */
+  react(postId: string, emoji: string): Promise<void>;
 }
 
 /** What user-scheduled jobs need of the chat server: finding where they post, and starting threads there. */

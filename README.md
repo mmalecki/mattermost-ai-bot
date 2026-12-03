@@ -66,6 +66,8 @@ The configuration values are as follows:
 * `CODEMODE` (defaults to `false`) - `true` gives the agent [Pi's `codemode`](https://pi.dev/docs/latest/codemode)
   tool even when every MCP server has `direct` exposure
 * `ALLOW_PICKING_MODEL` - `true` lets the post that starts a thread pick its model. Default `false`. See below
+* `REACTION` (defaults to `eyes`) - emoji, by name, the bot reacts with to a post that starts a thread, once it's on it
+  (replies in a thread get the typing indicator instead). Set it empty (`REACTION=`) for no reaction
 * `TZ` - time zone the posts' times are given to the model in, with their UTC offset. Default: the system's
 
 #### Custom providers

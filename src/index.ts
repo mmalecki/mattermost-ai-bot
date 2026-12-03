@@ -25,6 +25,7 @@ const threads = new Threads(agent, mattermost, {
   allowedUsers: config.tools.allowedUsers,
   idleMs: config.idleMs,
   pickModel: config.pickModel,
+  reaction: config.reaction,
 });
 // Made first, as it checks the jobs' models.
 const schedules = new Schedules(config.schedules, {

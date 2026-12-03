@@ -31,6 +31,8 @@ export interface Config {
   codemode: boolean;
   /** Whether a thread's first post may pick the model the thread runs on, instead of `llm`'s. */
   pickModel: boolean;
+  /** The emoji, by name, the bot reacts with to a post that starts a thread, as it starts on it. Unset: none. */
+  reaction: string | undefined;
   /** Operator instructions added to the system prompt, used when the file exists. */
   appendSystemPromptPath: string;
   /** Thread sessions and pi's own state live here. */
@@ -116,6 +118,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const publicUrl = optional('MATTERMOST_PUBLIC_URL');
   const imageModel = optional('IMAGE_MODEL');
   const visionModel = optional('VISION_MODEL');
+  // Unlike the others, set empty it's off, not the default.
+  const reaction = env.REACTION?.trim() ?? 'eyes';
   return {
     mattermost: { url, publicUrl: publicUrl ? trimSlash(publicUrl) : url, token: required('MATTERMOST_TOKEN') },
     llm: {
@@ -133,6 +137,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     schedules: loadSchedules(join(dirname(mcpConfig), 'schedules.json')),
     codemode: flag('CODEMODE'),
     pickModel: flag('ALLOW_PICKING_MODEL'),
+    reaction: reaction ? parseReaction(reaction) : undefined,
     // pi's name for instructions added to its system prompt, kept next to the tools they're about.
     appendSystemPromptPath: join(dirname(mcpConfig), 'APPEND_SYSTEM.md'),
     dataDir: resolve(env.DATA_DIR || 'data'),
@@ -167,6 +172,13 @@ export function parseImageModel(ref: string): NonNullable<Config['imageModel']> 
   const { provider, model, thinkingLevel } = parseModel(ref, { name: 'IMAGE_MODEL', example: 'openrouter/bytedance-seed/seedream-5-0-pro', thinking: false });
   if (thinkingLevel !== 'off') throw new Error(`IMAGE_MODEL takes no thinking level, as in "${ref}"`);
   return { provider, model };
+}
+
+/** An emoji's name, as Mattermost knows it, such as `eyes`, with or without the colons around it. */
+export function parseReaction(value: string): string {
+  const name = value.replace(/^:(.*):$/, '$1');
+  if (!/^[\w+-]+$/.test(name)) throw new Error(`REACTION must be an emoji's name, such as eyes, not "${value}"`);
+  return name;
 }
 
 /**
