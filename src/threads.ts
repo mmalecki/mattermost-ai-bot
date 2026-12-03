@@ -14,6 +14,8 @@ export interface ThreadsOptions {
   idleMs: number;
   /** Whether the post that starts a thread may pick its model, with a trailing `/model provider/model[:thinking]`. */
   pickModel: boolean;
+  /** The emoji, by name, the bot reacts with to a post that starts a thread. */
+  reaction: string;
 }
 
 /** What every thread shares. */
@@ -57,10 +59,16 @@ export class Threads {
   }
 
   handle(post: IncomingPost): void {
-    const { agent, options } = this.#context;
+    const { agent, chat, options } = this.#context;
     if (this.#closed || post.userId === options.botUserId || post.type) return;
     const rootId = post.rootId || post.id;
-    if (!this.#threads.has(rootId) && !post.direct && !post.mentioned && !agent.hasSession(rootId)) return;
+    const known = this.#threads.has(rootId) || agent.hasSession(rootId);
+    if (!known && !post.direct && !post.mentioned) return;
+    // Typing shows only in the thread, which whoever wrote a new root post hasn't opened. Known
+    // threads are skipped, as a root post may come again once it's answered.
+    if (!known && !post.rootId) {
+      chat.react(post.id, options.reaction).catch((error: unknown) => console.error(`Thread ${rootId}: reacting failed:`, error));
+    }
     this.#thread(post.channelId, rootId, post.id).wake();
   }
 

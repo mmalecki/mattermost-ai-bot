@@ -55,6 +55,15 @@ class FakeChat implements Chat {
     this.replies.push({ channelId, rootId, message, ...(files.length ? { files } : {}) });
   }
   typing() {}
+  /** Emoji names by the post reacted to, in order. */
+  reactions: { postId: string; emoji: string }[] = [];
+  /** Whether reacting fails, as without the permission to. */
+  reactFails = false;
+
+  async react(postId: string, emoji: string) {
+    if (this.reactFails) throw new Error('no permission');
+    this.reactions.push({ postId, emoji });
+  }
 }
 
 /** An answer's text, or how the run ended. */
@@ -167,7 +176,7 @@ interface SetupOptions {
 function setup({ answer = () => 'ok', allowlist = ['maciej'], images = true, imageTools = false, pickModel = false, contextWindow = 128_000, closing }: SetupOptions = {}) {
   const chat = new FakeChat();
   const { agent, sessions, events } = fakeAgent(answer, images, imageTools, contextWindow, closing);
-  const threads = new Threads(agent, chat, { botUserId: BOT, allowedUsers: allowlist ? parseAllowedUsers(allowlist) : undefined, idleMs: 60_000, pickModel });
+  const threads = new Threads(agent, chat, { botUserId: BOT, allowedUsers: allowlist ? parseAllowedUsers(allowlist) : undefined, idleMs: 60_000, pickModel, reaction: 'eyes' });
   return { chat, sessions, events, threads };
 }
 
@@ -201,6 +210,43 @@ test("the bot's own posts and system posts are ignored", async () => {
   threads.handle(incoming('r2', chat.add('r2', 'u1', 'joined'), { id: 'r2', direct: true, type: 'system_join_channel' }));
   await threads.idle();
   assert.equal(sessions.size, 0);
+  await threads.close();
+});
+
+test('a post that starts a thread gets a reaction, once, as typing only shows in the thread', async () => {
+  const { chat, threads } = setup();
+  threads.handle(incoming('r1', chat.add('r1', 'u1', 'hi'), { id: 'r1', direct: true }));
+  threads.handle(incoming('r2', chat.add('r2', 'u1', '@sailor hi'), { id: 'r2', mentioned: true }));
+  await threads.idle();
+  assert.deepEqual(chat.reactions, [
+    { postId: 'r1', emoji: 'eyes' },
+    { postId: 'r2', emoji: 'eyes' },
+  ]);
+
+  // A root post may come again, as when catching up.
+  threads.handle(incoming('r1', chat.posts.get('r1')![0]!, { id: 'r1', direct: true }));
+  // Follow-ups, mentioning the bot or not, and a mention in a thread it wasn't in, are answered where typing shows.
+  threads.handle(incoming('r1', chat.add('r1', 'u1', 'and then?')));
+  threads.handle(incoming('r2', chat.add('r2', 'u1', '@sailor and then?'), { mentioned: true }));
+  chat.add('r3', 'u1', 'is the garage open?');
+  threads.handle(incoming('r3', chat.add('r3', 'u2', '@sailor can you check?'), { mentioned: true }));
+  // Nor do posts the bot doesn't answer get one.
+  threads.handle(incoming('r4', chat.add('r4', 'u1', 'hello')));
+  threads.handle(incoming('r5', chat.add('r5', BOT, 'mine'), { id: 'r5', direct: true }));
+  await threads.idle();
+  assert.equal(chat.reactions.length, 2);
+  assert.equal(chat.replies.length, 5);
+  await threads.close();
+});
+
+test("a reaction that fails doesn't keep the post from being answered", async (t) => {
+  const errors = t.mock.method(console, 'error', () => {});
+  const { chat, threads } = setup();
+  chat.reactFails = true;
+  threads.handle(incoming('r1', chat.add('r1', 'u1', 'hi'), { id: 'r1', direct: true }));
+  await threads.idle();
+  assert.deepEqual(chat.replies, [{ channelId: 'c1', rootId: 'r1', message: 'ok' }]);
+  assert.match(String(errors.mock.calls[0]?.arguments[0]), /reacting failed/);
   await threads.close();
 });
 
