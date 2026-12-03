@@ -31,8 +31,8 @@ export interface Config {
   codemode: boolean;
   /** Whether a thread's first post may pick the model the thread runs on, instead of `llm`'s. */
   pickModel: boolean;
-  /** The emoji, by name, the bot reacts with to a post that starts a thread, as it starts on it. */
-  reaction: string;
+  /** The emoji, by name, the bot reacts with to a post that starts a thread, as it starts on it. Unset: none. */
+  reaction: string | undefined;
   /** Operator instructions added to the system prompt, used when the file exists. */
   appendSystemPromptPath: string;
   /** Thread sessions and pi's own state live here. */
@@ -118,6 +118,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const publicUrl = optional('MATTERMOST_PUBLIC_URL');
   const imageModel = optional('IMAGE_MODEL');
   const visionModel = optional('VISION_MODEL');
+  // Unlike the others, set empty it's off, not the default.
+  const reaction = env.REACTION?.trim() ?? 'eyes';
   return {
     mattermost: { url, publicUrl: publicUrl ? trimSlash(publicUrl) : url, token: required('MATTERMOST_TOKEN') },
     llm: {
@@ -135,7 +137,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     schedules: loadSchedules(join(dirname(mcpConfig), 'schedules.json')),
     codemode: flag('CODEMODE'),
     pickModel: flag('ALLOW_PICKING_MODEL'),
-    reaction: parseReaction(optional('REACTION') ?? 'eyes'),
+    reaction: reaction ? parseReaction(reaction) : undefined,
     // pi's name for instructions added to its system prompt, kept next to the tools they're about.
     appendSystemPromptPath: join(dirname(mcpConfig), 'APPEND_SYSTEM.md'),
     dataDir: resolve(env.DATA_DIR || 'data'),

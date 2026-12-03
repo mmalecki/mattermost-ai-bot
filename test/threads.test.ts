@@ -167,16 +167,18 @@ interface SetupOptions {
   /** Whether some tool takes images. */
   imageTools?: boolean;
   pickModel?: boolean;
+  /** The emoji the bot reacts with; `null` leaves it out. */
+  reaction?: string | null;
   /** The model's, in tokens. */
   contextWindow?: number;
   /** Closing a session waits for this. */
   closing?: () => Promise<void>;
 }
 
-function setup({ answer = () => 'ok', allowlist = ['maciej'], images = true, imageTools = false, pickModel = false, contextWindow = 128_000, closing }: SetupOptions = {}) {
+function setup({ answer = () => 'ok', allowlist = ['maciej'], images = true, imageTools = false, pickModel = false, reaction = 'eyes', contextWindow = 128_000, closing }: SetupOptions = {}) {
   const chat = new FakeChat();
   const { agent, sessions, events } = fakeAgent(answer, images, imageTools, contextWindow, closing);
-  const threads = new Threads(agent, chat, { botUserId: BOT, allowedUsers: allowlist ? parseAllowedUsers(allowlist) : undefined, idleMs: 60_000, pickModel, reaction: 'eyes' });
+  const threads = new Threads(agent, chat, { botUserId: BOT, allowedUsers: allowlist ? parseAllowedUsers(allowlist) : undefined, idleMs: 60_000, pickModel, reaction: reaction ?? undefined });
   return { chat, sessions, events, threads };
 }
 
@@ -236,6 +238,15 @@ test('a post that starts a thread gets a reaction, once, as typing only shows in
   await threads.idle();
   assert.equal(chat.reactions.length, 2);
   assert.equal(chat.replies.length, 5);
+  await threads.close();
+});
+
+test('without a reaction set, a post that starts a thread gets none', async () => {
+  const { chat, threads } = setup({ reaction: null });
+  threads.handle(incoming('r1', chat.add('r1', 'u1', 'hi'), { id: 'r1', direct: true }));
+  await threads.idle();
+  assert.deepEqual(chat.reactions, []);
+  assert.equal(chat.replies.length, 1);
   await threads.close();
 });
 

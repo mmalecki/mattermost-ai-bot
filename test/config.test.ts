@@ -57,9 +57,10 @@ for (const [name, key] of [['SCHEDULER', 'scheduler'], ['CODEMODE', 'codemode'],
   });
 }
 
-test('REACTION is an emoji name, eyes by default, colons or not', () => {
+test('REACTION is an emoji name, eyes by default, colons or not, and set empty turns reacting off', () => {
   assert.equal(loadConfig(base).reaction, 'eyes');
-  assert.equal(loadConfig({ ...base, REACTION: ' ' }).reaction, 'eyes');
+  assert.equal(loadConfig({ ...base, REACTION: '' }).reaction, undefined);
+  assert.equal(loadConfig({ ...base, REACTION: ' ' }).reaction, undefined);
   assert.equal(loadConfig({ ...base, REACTION: 'hourglass_flowing_sand' }).reaction, 'hourglass_flowing_sand');
   assert.equal(parseReaction(':+1:'), '+1');
   assert.equal(parseReaction('thumbsup-custom'), 'thumbsup-custom');
