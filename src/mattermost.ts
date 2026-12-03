@@ -30,6 +30,7 @@ export type Client = Pick<
   | 'getFileRoute'
   | 'uploadFile'
   | 'createPost'
+  | 'addReaction'
 >;
 
 /** What the bot uses of Mattermost's WebSocket client. */
@@ -201,6 +202,10 @@ export class Mattermost implements Chat, ScheduleChat {
 
   typing(channelId: string, rootId: string): void {
     this.#ws.userTyping(channelId, rootId);
+  }
+
+  async react(postId: string, emoji: string): Promise<void> {
+    await this.#client.addReaction(this.botUserId, postId, emoji);
   }
 
   async userId(username: string): Promise<string> {

@@ -85,6 +85,7 @@ function fakeServer() {
   const users = new Map([['u1', 'maciej']]);
   const lookups: string[] = [];
   const created: unknown[] = [];
+  const reactions: unknown[] = [];
   const byId = (list: Post[]) => Object.fromEntries(list.map((p) => [p.id, p]));
   const client = {
     getMe: async () => ({ id: 'bot', username: 'sailor' }),
@@ -104,6 +105,9 @@ function fakeServer() {
       const file = form.get('files') as File;
       if (file.name.startsWith('bad')) throw new Error('too large');
       return { file_infos: [{ id: `f-${file.name}` }] };
+    },
+    async addReaction(userId: string, postId: string, emojiName: string) {
+      reactions.push({ userId, postId, emojiName });
     },
     async createPost(p: unknown) {
       created.push(p);
@@ -137,7 +141,7 @@ function fakeServer() {
     close() {},
     userTyping() {},
   };
-  return { posts, users, lookups, created, listeners, initialized: () => initialized, client: client as unknown as Client, ws: ws as unknown as Socket };
+  return { posts, users, lookups, created, reactions, listeners, initialized: () => initialized, client: client as unknown as Client, ws: ws as unknown as Socket };
 }
 
 /** Logged in to `server`, listening, with what it delivered. */
@@ -275,4 +279,10 @@ test('finds where scheduled jobs post, and starts their threads', async (t) => {
 
   assert.equal(await mattermost.post('town', '**Morning brief** for @maciej'), 'new1');
   assert.deepEqual(server.created, [{ channel_id: 'town', message: '**Morning brief** for @maciej' }]);
+});
+
+test('reacts to a post as the bot', async (t) => {
+  const { mattermost, server } = await listening(t);
+  await mattermost.react('p1', 'eyes');
+  assert.deepEqual(server.reactions, [{ userId: 'bot', postId: 'p1', emojiName: 'eyes' }]);
 });
