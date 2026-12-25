@@ -136,8 +136,8 @@ export class Schedules {
   }
 
   /**
-   * Starts a thread for the run, with a root post that names the job and mentions its owner, so they
-   * follow the thread, or finds the thread it runs in, and has Threads run it there.
+   * Starts a thread for the run, with a root post that names the job, and in a direct channel mentions
+   * the user, so they follow the thread, or finds the thread it runs in, and has Threads run it there.
    */
   async #run(job: Job): Promise<void> {
     const { chat, threads } = this.#options;
@@ -157,7 +157,7 @@ export class Schedules {
         console.warn(`Schedule "${job.name}": shutting down, so its run is dropped`);
         return;
       }
-      rootId = await chat.post(channelId, `**${job.title}** for @${job.owner}`);
+      rootId = await chat.post(channelId, 'user' in target ? `**${job.title}** for @${target.user}` : `**${job.title}**`);
     }
     await threads.runScheduled(channelId, rootId, { name: job.name, owner, prompt, model: job.modelChoice });
   }
