@@ -135,7 +135,7 @@ test("a job runs in a team's channel, as its owner, or in the thread of the post
   schedules.start();
   await tick(t, HOUR);
 
-  assert.deepEqual(chat.posted, [{ channelId: 'town', message: '**Digest** for @bob' }]);
+  assert.deepEqual(chat.posted, [{ channelId: 'town', message: '**Digest**' }]);
   assert.deepEqual(
     // By name, as they start in the order their lookups end.
     runs.map(({ channelId, rootId, run }) => [channelId, rootId, run.name, run.owner.id, run.model]).sort((a, b) => String(a[2]).localeCompare(String(b[2]))),
@@ -144,6 +144,16 @@ test("a job runs in a team's channel, as its owner, or in the thread of the post
       ['town', 'r1', 'follow-up', 'u2', undefined],
     ],
   );
+  schedules.stop();
+});
+
+test("a job in a user's direct channel mentions them, not the owner it runs as", async (t) => {
+  const { chat, runs, make } = setup(t, [brief({ owner: 'bob' })]);
+  const schedules = make();
+  schedules.start();
+  await tick(t, HOUR);
+  assert.deepEqual(chat.posted, [{ channelId: 'dm-u1', message: '**Morning brief** for @alice' }]);
+  assert.equal(runs[0]?.run.owner.name, 'bob');
   schedules.stop();
 });
 

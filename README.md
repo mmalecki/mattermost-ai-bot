@@ -294,11 +294,11 @@ Each job, under a name of letters, digits, `.`, `_` and `-`, takes:
 * `catchUp` - how late a run may still go, such as `30m` or `2h`. See below
 * `enabled` - `false` turns the job off
 
-Each run starts a thread with a post from the bot, such as "**Morning brief** for @alice", which mentions the owner, so
-they follow the thread and hear of the answer in it. The job's prompt reaches the agent as a post from the owner, and
-the thread carries on like any other: replies in it reach the agent, which knows what it said. A job with `thread`
-runs in that thread each time, where the agent knows what it said before, such as yesterday's brief. A new thread each
-time adds a session to `sessions/`, which nothing removes.
+Each run starts a thread with a post from the bot. In a direct channel, it mentions the user, such as "**Morning
+brief** for @alice", so they follow the thread and hear of the answer in it. In a team's channel, it's the title alone.
+The job's prompt reaches the agent as a post from the owner, and the thread carries on like any other: replies in it
+reach the agent, which knows what it said. A job with `thread` runs in that thread each time, where the agent knows what
+it said before, such as yesterday's brief. A new thread each time adds a session to `sessions/`, which nothing removes.
 
 A run gets the owner's tools under `allowedUsers`, and as in any thread, fewer once someone else posts in it. An owner
 not in `allowedUsers` gets none, which the bot warns of on start. Whoever can edit `schedules.json` can have the agent

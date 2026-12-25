@@ -68,7 +68,7 @@ export interface Schedule {
   target: { user: string } | { team: string; channel: string } | { thread: string };
   /** The username it runs as, whose tools it gets. */
   owner: string;
-  /** What a new thread's root post says, with a mention of the owner. */
+  /** What a new thread's root post says, with a mention of the user in a direct channel. */
   title: string;
   /** What the agent is asked: given, or read from a file at every run. */
   prompt: { text: string } | { file: string };
