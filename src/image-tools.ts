@@ -1,5 +1,6 @@
-import { type ImageApi, type ImageContent, type ImageModel, Type } from '@earendil-works/pi-ai';
+import type { ImageApi, ImageContent, ImageModel } from '@earendil-works/pi-ai';
 import { defineTool, type ExtensionFactory, type ModelRuntime } from '@earendil-works/pi-coding-agent';
+import { Type } from 'typebox';
 import { textOf } from './content.ts';
 import type { ImageFiles, ImageStore } from './images.ts';
 

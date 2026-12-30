@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { Type } from '@earendil-works/pi-ai';
 import { type CustomEntry, defineTool, type ExtensionAPI, type ExtensionFactory, type SessionEntry } from '@earendil-works/pi-coding-agent';
+import { Type } from 'typebox';
 import { formatTime } from './time.ts';
 
 /** A scheduled job that is due: its id, and the prompt it was set up with. */
