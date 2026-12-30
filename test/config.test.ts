@@ -57,6 +57,12 @@ for (const [name, key] of [['SCHEDULER', 'scheduler'], ['CODEMODE', 'codemode'],
   });
 }
 
+test('METRICS_PORT is a port, and unset by default', () => {
+  assert.equal(loadConfig(base).metricsPort, undefined);
+  assert.equal(loadConfig({ ...base, METRICS_PORT: '9464' }).metricsPort, 9464);
+  assert.throws(() => loadConfig({ ...base, METRICS_PORT: 'yes' }), /METRICS_PORT must be a positive integer/);
+});
+
 test('REACTION is an emoji name, eyes by default, colons or not, and set empty turns reacting off', () => {
   assert.equal(loadConfig(base).reaction, 'eyes');
   assert.equal(loadConfig({ ...base, REACTION: '' }).reaction, undefined);

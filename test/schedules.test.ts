@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { after, type TestContext, test } from 'node:test';
 import type { ScheduleChat } from '../src/chat.ts';
 import { parseModel, type Schedule } from '../src/config.ts';
+import { runs as counted } from '../src/metrics.ts';
 import { Schedules } from '../src/schedules.ts';
 import type { ScheduledRun } from '../src/threads.ts';
 
@@ -96,6 +97,9 @@ function setup(t: TestContext, schedules: Schedule[], { now = FRIDAY_6, statePat
 }
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+/** How many runs were counted as ended with `outcome`, in every test so far. */
+const count = async (outcome: string) => (await counted.get()).values.find(({ labels }) => labels.outcome === outcome)!.value;
 
 /** Moves time on by `ms`, firing the timers due, and lets the runs they start get going. */
 async function tick(t: TestContext, ms: number) {
@@ -208,6 +212,7 @@ test('a new job catches up on a run it missed after it was added', async (t) => 
 
 test("a run is skipped while the job's last one is still going", async (t) => {
   const { runs, control, warnings, make } = setup(t, [brief({ cron: '* * * * *' })]);
+  const skipped = await count('skipped');
   let release!: () => void;
   control.hold = new Promise((resolve) => (release = resolve));
   const schedules = make();
@@ -216,6 +221,7 @@ test("a run is skipped while the job's last one is still going", async (t) => {
   await tick(t, 60_000);
   assert.equal(runs.length, 1);
   assert.match(String(warnings.mock.calls[0]!.arguments[0]), /skipping the run due .*, as the last one is still going/);
+  assert.equal(await count('skipped'), skipped + 1);
 
   release();
   await settle();
@@ -226,6 +232,7 @@ test("a run is skipped while the job's last one is still going", async (t) => {
 
 test('a run that fails before it starts posts nothing, and the job runs again at its next time', async (t) => {
   const { chat, runs, errors, make } = setup(t, [brief({ owner: 'carol' })]);
+  const failed = await count('failed');
   const schedules = make();
   schedules.start();
   await tick(t, HOUR);
@@ -233,6 +240,7 @@ test('a run that fails before it starts posts nothing, and the job runs again at
   assert.equal(runs.length, 0);
   assert.match(String(errors.mock.calls[0]!.arguments[0]), /Schedule "brief": its run due 2026-10-2\d \d\d:00 \S+ failed/);
   assert.match(String(errors.mock.calls[0]!.arguments[1]), /no user carol/);
+  assert.equal(await count('failed'), failed + 1);
 
   chat.users.carol = 'u3';
   await tick(t, 3 * 24 * HOUR + HOUR);

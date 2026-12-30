@@ -37,6 +37,8 @@ export interface Config {
   appendSystemPromptPath: string;
   /** Thread sessions and pi's own state live here. */
   dataDir: string;
+  /** The port Prometheus metrics are served on. Unset: they aren't. */
+  metricsPort: number | undefined;
   /** Idle thread sessions are closed after this long, unless they have scheduled jobs pending. */
   idleMs: number;
 }
@@ -141,6 +143,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     // pi's name for instructions added to its system prompt, kept next to the tools they're about.
     appendSystemPromptPath: join(dirname(mcpConfig), 'APPEND_SYSTEM.md'),
     dataDir: resolve(env.DATA_DIR || 'data'),
+    metricsPort: optional('METRICS_PORT') ? number('METRICS_PORT', 0) : undefined,
     idleMs: 15 * 60_000,
   };
 }

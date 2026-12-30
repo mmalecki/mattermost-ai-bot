@@ -8,6 +8,7 @@ import type { Agent } from './agent.ts';
 import type { ScheduleChat } from './chat.ts';
 import type { ModelChoice, Schedule } from './config.ts';
 import { errorMessage } from './error.ts';
+import { runs } from './metrics.ts';
 import type { Threads } from './threads.ts';
 import { formatTime } from './time.ts';
 
@@ -114,15 +115,20 @@ export class Schedules {
     const late = Date.now() - at;
     if (late > Math.max(LATE_MS, job.catchUpMs)) {
       console.warn(`Schedule "${job.name}": skipping the run due ${formatTime(at)}, which is ${Math.round(late / 60_000)} minutes late`);
+      runs.inc({ outcome: 'skipped' });
       return;
     }
     if (this.#running.has(job.name)) {
       console.warn(`Schedule "${job.name}": skipping the run due ${formatTime(at)}, as the last one is still going`);
+      runs.inc({ outcome: 'skipped' });
       return;
     }
     this.#running.add(job.name);
     this.#run(job)
-      .catch((error: unknown) => console.error(`Schedule "${job.name}": its run due ${formatTime(at)} failed:`, error))
+      .catch((error: unknown) => {
+        console.error(`Schedule "${job.name}": its run due ${formatTime(at)} failed:`, error);
+        runs.inc({ outcome: 'failed' });
+      })
       .finally(() => this.#running.delete(job.name));
   }
 

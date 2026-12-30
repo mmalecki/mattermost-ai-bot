@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { createAgent } from './pi.ts';
 import { loadConfig } from './config.ts';
 import { Mattermost } from './mattermost.ts';
+import { serveMetrics } from './metrics.ts';
 import { Schedules } from './schedules.ts';
 import { Threads } from './threads.ts';
 
@@ -16,6 +17,11 @@ for (const { name, owner } of config.schedules) {
   if (config.tools.allowedUsers && !config.tools.allowedUsers.has(owner)) {
     console.warn(`Schedule "${name}": its owner @${owner} isn't in allowedUsers, so its runs get no tools`);
   }
+}
+
+if (config.metricsPort) {
+  await serveMetrics(config.metricsPort);
+  console.log(`Metrics: on port ${config.metricsPort}, at /metrics`);
 }
 
 const mattermost = await Mattermost.connect(config.mattermost.url, config.mattermost.token);
