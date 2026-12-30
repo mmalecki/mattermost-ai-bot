@@ -1,6 +1,7 @@
-import { type Api, type ImageContent, type Model, type ThinkingLevel, Type } from '@earendil-works/pi-ai';
+import type { Api, ImageContent, Model, ThinkingLevel } from '@earendil-works/pi-ai';
 import { defineTool, type ExtensionFactory, type ModelRuntime, resizeImage } from '@earendil-works/pi-coding-agent';
 import photon from '@silvia-odwyer/photon-node';
+import { Type } from 'typebox';
 import type { ModelChoice } from './config.ts';
 import { textOf } from './content.ts';
 import { withList } from './image-tools.ts';
