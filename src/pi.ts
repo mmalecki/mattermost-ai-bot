@@ -22,6 +22,7 @@ import { toolGuard } from './guard.ts';
 import { imageGeneration, toolImages } from './image-tools.ts';
 import { imageFiles, ThreadImages } from './images.ts';
 import { mcpImages, mcpServers } from './mcp.ts';
+import { pi as metrics } from './metrics.ts';
 import { buildSystemPrompt, threadPrompt } from './prompt.ts';
 import { scheduler } from './scheduler.ts';
 import { imageCrop, VISION_TOOLS, vision } from './vision.ts';
@@ -50,6 +51,7 @@ export async function createAgent(config: Config, botUsername: string): Promise<
     // The bundled catalog: catalog updates over the network are off by default.
     modelsPath: existsSync(llm.modelsPath) ? llm.modelsPath : null,
   });
+  metrics.instrument(modelRuntime);
   const modelsError = modelRuntime.getError();
   if (modelsError) throw new Error(`${llm.modelsPath}: ${modelsError}`);
   // Keys come from pi's own variables, such as MISTRAL_API_KEY, or from models.json.
@@ -177,6 +179,7 @@ export async function createAgent(config: Config, botUsername: string): Promise<
           createCodemodeExtension(),
           createToolSearchExtension(),
           toolGuard(allowTools),
+          metrics.tools,
           ...(jobs ? [jobs.extension] : []),
           ...(imageModel ? [imageGeneration(modelRuntime, imageModel, imageStore)] : []),
           ...(visionModel ? [vision(modelRuntime, visionModel, config.visionModel!.thinkingLevel, imageStore, images)] : []),

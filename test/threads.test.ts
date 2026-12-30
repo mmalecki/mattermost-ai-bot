@@ -9,6 +9,7 @@ import { type ModelChoice, parseAllowedUsers, parseModel } from '../src/config.t
 import { type ImageStore, imageFiles, ThreadImages } from '../src/images.ts';
 import type { ScheduledJob } from '../src/scheduler.ts';
 import type { Chat, IncomingPost, OutgoingFile, PostFile, ThreadPost } from '../src/chat.ts';
+import { runs } from '../src/metrics.ts';
 import { Threads } from '../src/threads.ts';
 
 const BOT = 'bot';
@@ -620,6 +621,27 @@ test('an answer cut off at the output limit says so', async () => {
     'Part of it\n\n_(Cut off at the output limit.)_',
     "Sorry, I couldn't finish: I reached the output limit.",
   ]);
+  await threads.close();
+});
+
+test('runs are counted once each, by how they ended, one whose reply fails to post as failed', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  runs.reset();
+  const { chat, threads } = setup({ answer: (prompt) => (prompt.includes('long') ? { stop: 'cut off', text: 'part' } : 'ok') });
+  const say = async (message: string) => {
+    threads.handle(incoming('r1', chat.add('r1', 'u1', message), { rootId: 'r1', mentioned: true }));
+    await threads.idle();
+  };
+  await say('hi');
+  await say('a long one');
+  // Nothing new in the thread: not a run.
+  threads.handle(incoming('r1', chat.posts.get('r1')![0]!, { rootId: 'r1', mentioned: true }));
+  await threads.idle();
+  chat.reply = async () => {
+    throw new Error('server down');
+  };
+  await say('hi again');
+  assert.deepEqual((await runs.get()).values.map(({ labels, value }) => [labels.outcome, value]), [['answered', 1], ['cut_off', 1], ['failed', 1]]);
   await threads.close();
 });
 

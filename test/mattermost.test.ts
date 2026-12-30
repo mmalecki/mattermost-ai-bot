@@ -4,6 +4,7 @@ import type { WebSocketMessage } from '@mattermost/client';
 import type { Post } from '@mattermost/types/posts';
 import { type Client, incomingPost, Mattermost, mentions, replyPosts, type Socket, updatedUser } from '../src/mattermost.ts';
 import type { IncomingPost } from '../src/chat.ts';
+import { websocketConnected } from '../src/metrics.ts';
 
 function posted(post: object, data: object = {}): WebSocketMessage {
   return {
@@ -159,6 +160,20 @@ test('connects as the bot, and its WebSocket to the same server', async (t) => {
   const { mattermost, server } = await listening(t);
   assert.deepEqual([mattermost.botUserId, mattermost.botUsername], ['bot', 'sailor']);
   assert.deepEqual(server.initialized(), { url: 'ws://mm.local/api/v4/websocket', token: 'tok' });
+});
+
+test('the metrics say whether the WebSocket is connected', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const { server } = await listening(t);
+  const connected = async () => (await websocketConnected.get()).values[0]!.value;
+  assert.equal(await connected(), 0);
+  server.listeners.connected!();
+  assert.equal(await connected(), 1);
+  server.listeners.closed!(1);
+  assert.equal(await connected(), 0);
+  server.listeners.reconnected!();
+  assert.equal(await connected(), 1);
+  await settle();
 });
 
 test('once connected, catches up on posts made since logging in, in every channel, oldest first', async (t) => {

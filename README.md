@@ -68,6 +68,7 @@ The configuration values are as follows:
 * `ALLOW_PICKING_MODEL` - `true` lets the post that starts a thread pick its model. Default `false`. See below
 * `REACTION` (defaults to `eyes`) - emoji, by name, the bot reacts with to a post that starts a thread, once it's on it
   (replies in a thread get the typing indicator instead). Set it empty (`REACTION=`) for no reaction
+* `METRICS_PORT` - serves [Prometheus metrics](#metrics) on this port, for example `9464`. Off when unset
 * `TZ` - time zone the posts' times are given to the model in, with their UTC offset. Default: the system's
 
 #### Custom providers
@@ -326,6 +327,42 @@ This sets the model for the whole thread. A `/model` on a later post is treated 
 
 Anyone who can reach the bot can pick any model with a key, so turn it on only where everyone may spend on them.
 If a thread's model is gone later, it runs on `MODEL`.
+
+### Metrics
+With `METRICS_PORT` set, the bot serves Prometheus metrics at `/metrics` on that port, on every interface and without
+authentication, so keep it to your internal network. With Docker, publish the port too, as in `-p 127.0.0.1:9464:9464`.
+
+Of the agent's model and tool calls:
+
+* `pi_model_calls_total{provider, model, stop_reason}` - every model call: the agent's, retries, compaction, and those tools
+  make, such as image generation. `stop_reason` is `error` for a failed one, `length` for one at its output limit, and
+  otherwise `stop`, `toolUse` or `aborted`. Pi keeps prompt caches warm with calls limited to one token, which
+  can count as `length` too
+* `pi_model_call_duration_seconds{provider, model}` - how long they took, as a histogram
+* `pi_model_tokens_total{provider, model, type}` - tokens, by `type`: `input`, `output`, `cache_read` and `cache_write`
+* `pi_model_cost_dollars_total{provider, model}` - their cost, for models Pi has prices for
+* `pi_tool_calls_total{tool, status}` - tool calls, those from `codemode` scripts included. `status` is `ok`, `error`, or
+  `rejected` for one that never ran: not allowed in the thread, or with a wrong name or arguments. Names of tools that don't
+  exist are all counted as `unknown`
+* `pi_tool_call_duration_seconds{tool}` - how long those that ran took, as a histogram
+
+Of the bot:
+
+* `mattermost_ai_bot_runs_total{outcome}` - runs of the agent, by how they ended for the people in the thread: `answered`,
+  `cut_off` at the output limit, `failed`, `no_answer`, or `skipped` for a [user-scheduled](#user-scheduled-jobs) one that was
+  too late, or due while the last one was still going
+* `mattermost_ai_bot_run_duration_seconds` - how long they took, reply included, as a histogram
+* `mattermost_ai_bot_runs_in_progress` - runs going on now. A hung one only shows here, as others count once they end
+* `mattermost_ai_bot_websocket_connected` - `1` while the bot is connected to Mattermost, `0` while no posts reach it
+
+And Node's own, such as `process_resident_memory_bytes` and `nodejs_eventloop_lag_seconds`.
+
+Error rates of models and tools, for example:
+
+```promql
+sum by (provider, model) (rate(pi_model_calls_total{stop_reason="error"}[15m])) / sum by (provider, model) (rate(pi_model_calls_total[15m]))
+sum by (tool) (rate(pi_tool_calls_total{status="error"}[15m])) / sum by (tool) (rate(pi_tool_calls_total[15m]))
+```
 
 ### Running
 

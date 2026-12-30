@@ -4,6 +4,7 @@ import type { Chat, IncomingPost, ThreadPost } from './chat.ts';
 import type { AllowedUsers, ModelChoice } from './config.ts';
 import { errorMessage } from './error.ts';
 import { attachments, formatJob, formatPosts, formatScheduled, trailingModel } from './input.ts';
+import { startRun } from './metrics.ts';
 import type { ScheduledJob } from './scheduler.ts';
 
 export interface ThreadsOptions {
@@ -228,11 +229,13 @@ class Thread {
       while (!this.#closed && (this.#pending || this.#due.length)) {
         const due = this.#pending ? undefined : this.#due.shift();
         this.#pending = false;
+        const endRun = startRun();
         try {
-          if (!due) await this.#answerPosts();
-          else if ('job' in due) await this.#runJob(await this.#open(), due.job);
-          else await this.#runScheduled(due.run);
+          if (!due) endRun(await this.#answerPosts());
+          else if ('job' in due) endRun(await this.#runJob(await this.#open(), due.job));
+          else endRun(await this.#runScheduled(due.run));
         } catch (error) {
+          endRun('failed');
           console.error(`Thread ${this.#rootId} failed:`, error);
           await chat.reply(this.#channelId, this.#rootId, `Sorry, something went wrong: ${errorMessage(error)}`).catch(() => {});
         } finally {
@@ -253,7 +256,8 @@ class Thread {
     }));
   }
 
-  async #answerPosts(): Promise<void> {
+  /** Answers the thread's new posts, and says how the run ended, if there was one. */
+  async #answerPosts(): Promise<RunOutcome['stop'] | undefined> {
     const { agent, chat } = this.#context;
     // A new thread's posts may pick its model, so its session waits for them.
     const isNew = !this.#session && !agent.hasSession(this.#rootId);
@@ -283,7 +287,7 @@ class Thread {
 
     console.log(`Thread ${this.#rootId}: ${posts.length} new post(s) from ${[...new Set(names)].join(', ')}`);
     const { lines, images } = await attachments(chat, session, posts, this.#rootId);
-    await this.#answer(session, formatPosts(posts, names, lines), images);
+    return this.#answer(session, formatPosts(posts, names, lines), images);
   }
 
   /**
@@ -301,21 +305,21 @@ class Thread {
     return { model, posts: posts.with(i, { ...posts[i]!, message: picked.message }) };
   }
 
-  async #runJob(session: ThreadSession, job: ScheduledJob): Promise<void> {
+  async #runJob(session: ThreadSession, job: ScheduledJob): Promise<RunOutcome['stop']> {
     // No thread fetch: posts are answered before jobs in a run, so their authors are in the session.
     await this.#allowTools(session.seen(), []);
     console.log(`Thread ${this.#rootId}: scheduled job ${job.id} is due`);
-    await this.#answer(session, formatJob(job, Date.now()));
+    return this.#answer(session, formatJob(job, Date.now()));
   }
 
-  async #runScheduled(run: ScheduledRun): Promise<void> {
+  async #runScheduled(run: ScheduledRun): Promise<RunOutcome['stop']> {
     const session = await this.#open(run.model);
     // The owner is an author from now on, as one who posted would be. A createAt of 0 leaves which
     // posts were seen as it was.
     session.markSeen(0, [run.owner.id]);
     await this.#allowTools(session.seen(), [run.owner.id]);
     console.log(`Thread ${this.#rootId}: scheduled "${run.name}" is due`);
-    await this.#answer(session, formatScheduled(run.name, run.owner.name, run.prompt, Date.now()));
+    return this.#answer(session, formatScheduled(run.name, run.owner.name, run.prompt, Date.now()));
   }
 
   /**
@@ -340,7 +344,8 @@ class Thread {
     this.#allowed = known ? (toolName) => patterns.every((may) => may!(toolName)) : () => false;
   }
 
-  async #answer(session: ThreadSession, prompt: string, images: ImageContent[] = []): Promise<void> {
+  /** Runs the agent on `prompt`, posts its reply, and says how the run ended. */
+  async #answer(session: ThreadSession, prompt: string, images: ImageContent[] = []): Promise<RunOutcome['stop']> {
     session.images.startRun();
     const outcome = await session.prompt(prompt, images);
     const reply = replyText(outcome);
@@ -350,6 +355,7 @@ class Thread {
       await this.#context.chat.reply(this.#channelId, this.#rootId, reply ?? '', files);
     }
     console.log(`Thread ${this.#rootId}: replied (${reply?.length ?? 0} chars${files.length ? `, ${files.length} image(s)` : ''})`);
+    return outcome.stop;
   }
 
   #scheduleIdle(): void {

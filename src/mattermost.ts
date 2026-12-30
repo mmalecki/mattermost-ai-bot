@@ -2,6 +2,7 @@ import { Client4, WebSocketClient, type WebSocketMessage, type WebSocketMessages
 import type { FileInfo } from '@mattermost/types/files';
 import type { Post } from '@mattermost/types/posts';
 import { errorMessage } from './error.ts';
+import { websocketConnected } from './metrics.ts';
 import { splitMessage } from './split.ts';
 import type { Chat, IncomingPost, OutgoingFile, PostFile, ScheduleChat, ThreadPost } from './chat.ts';
 
@@ -101,13 +102,17 @@ export class Mattermost implements Chat, ScheduleChat {
     let connected = false;
     const opened = (how: string) => {
       console.log(`WebSocket ${how}`);
+      websocketConnected.set(1);
       if (connected) return;
       connected = true;
       this.#catchUp(this.#loggedInAt, onPost);
     };
     this.#ws.addFirstConnectListener(() => opened('connected'));
     this.#ws.addReconnectListener(() => opened('reconnected'));
-    this.#ws.addCloseListener((fails) => console.warn(`WebSocket closed (${fails} failed attempts)`));
+    this.#ws.addCloseListener((fails) => {
+      console.warn(`WebSocket closed (${fails} failed attempts)`);
+      websocketConnected.set(0);
+    });
     this.#ws.initialize(`${this.#url.replace(/^http/, 'ws')}/api/v4/websocket`, this.#token);
   }
 
